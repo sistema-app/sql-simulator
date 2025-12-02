@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SQL Simulator: Query Test</title>
+    
+    <!-- React & ReactDOM (Librerías principales) -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel (Para traducir el código moderno al navegador) -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS (Estilos) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Confetti (Efectos especiales) -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <!-- Estilos CSS extra -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;600;800&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #e2e8f0;
+        }
+        .font-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+        .animate-float {
+            animation: float 6s ease-in-out infinite;
+        }
+        
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 10px rgba(99, 102, 241, 0.5); }
+            50% { box-shadow: 0 0 25px rgba(99, 102, 241, 0.8); }
+        }
+        .glow-effect {
+            animation: pulse-glow 2s infinite;
+        }
+
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Scrollbar personalizado */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569; 
+            border-radius: 4px;
+        }
+        
+        /* Animación para el error visual */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+        .animate-shake {
+            animation: shake 0.3s ease-in-out;
+        }
+
+        /* Estilo para items siendo arrastrados */
+        .dragging {
+            opacity: 0.5;
+            border: 2px dashed #6366f1;
+        }
+    </style>
+</head>
+<body>
+    <!-- Contenedor donde React montará la app -->
+    <div id="root"></div>
+
+    <!-- Código de la Aplicación -->
+    <script type="text/babel">
+        // Extraemos las funciones de React del objeto global
+        const { useState, useEffect, useRef } = React;
+
+        const Icons = {
+            Play: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>,
+            Refresh: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>,
+            Check: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>,
+            Clock: () => <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>,
+            Trophy: () => <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 21h8m-4-9v9m-4.866-9C8.102 14.16 9.503 16 12 16c2.497 0 3.898-1.84 4.866-3.866M7 9v1a6 6 0 1 0 12 0V9M2 9h4m12 0h4"></path></svg>,
+            Brain: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2Z"/></svg>,
+            Trash: () => <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>,
+            Help: () => <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>,
+            Skip: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="13 19 22 12 13 5 13 19"></polygon><polygon points="2 19 11 12 2 5 2 19"></polygon></svg>,
+            Cross: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        };
+
+        const LEVELS = [
+            {
+                id: 1,
+                title: "Selección Básica",
+                instruction: "Obtén todos los nombres de la tabla 'usuarios'.",
+                hint: "Usa SELECT para elegir columnas y FROM para la tabla.",
+                correctSequence: ["SELECT", "nombre", "FROM", "usuarios"],
+                pool: ["SELECT", "FROM", "usuarios", "nombre", "WHERE", "*", "DELETE", "users"],
+                difficulty: "Fácil"
+            },
+            {
+                id: 2,
+                title: "Filtrando Datos",
+                instruction: "Selecciona todo de la tabla 'productos' donde el precio sea mayor a 50.",
+                hint: "Necesitas el operador '>' para la comparación.",
+                correctSequence: ["SELECT", "*", "FROM", "productos", "WHERE", "precio", ">", "50"],
+                pool: ["SELECT", "*", "FROM", "productos", "WHERE", "precio", ">", "50", "<", "AND", "OR"],
+                difficulty: "Medio"
+            },
+            {
+                id: 3,
+                title: "Ordenando Resultados",
+                instruction: "Muestra los clientes ordenados por edad de forma descendente.",
+                hint: "DESC invierte el orden natural.",
+                correctSequence: ["SELECT", "*", "FROM", "clientes", "ORDER BY", "edad", "DESC"],
+                pool: ["SELECT", "*", "FROM", "clientes", "ORDER BY", "edad", "DESC", "ASC", "GROUP BY", "having"],
+                difficulty: "Medio"
+            },
+            {
+                id: 4,
+                title: "Agregación y Conteo",
+                instruction: "Cuenta cuántos pedidos existen en total.",
+                hint: "La función COUNT() ayuda a contar filas.",
+                correctSequence: ["SELECT", "COUNT(*)", "FROM", "pedidos"],
+                pool: ["SELECT", "COUNT(*)", "FROM", "pedidos", "SUM(*)", "TOTAL", "WHERE", "id"],
+                difficulty: "Difícil"
+            },
+            {
+                id: 5,
+                title: "Inner Join",
+                instruction: "Une 'usuarios' y 'pedidos' basándote en el id de usuario.",
+                hint: "ON define la clave foránea que conecta las tablas.",
+                correctSequence: ["SELECT", "*", "FROM", "usuarios", "INNER JOIN", "pedidos", "ON", "usuarios.id", "=", "pedidos.user_id"],
+                pool: ["SELECT", "*", "FROM", "usuarios", "INNER JOIN", "pedidos", "ON", "usuarios.id", "=", "pedidos.user_id", "WHERE", "JOIN", "UNION"],
+                difficulty: "Experto"
+            }
+        ];
+
+        function App() {
+            const [gameState, setGameState] = useState('welcome');
+            const [currentLevelIndex, setCurrentLevelIndex] = useState(0);
+            
+            // Estado para bloquear interacción mientras se procesa transición
+            const [isProcessing, setIsProcessing] = useState(false);
+            
+            const [placedBlocks, setPlacedBlocks] = useState([]);
+            const [availablePool, setAvailablePool] = useState([]);
+            
+            // Referencias para Drag & Drop interno
+            const dragItem = useRef(null);
+            const dragOverItem = useRef(null);
+            
+            const [score, setScore] = useState(0);
+            const [timer, setTimer] = useState(0);
+            const [isActiveTimer, setIsActiveTimer] = useState(false);
+            const [mistakes, setMistakes] = useState(0);
+            const [levelStartTime, setLevelStartTime] = useState(0);
+            const [levelTimes, setLevelTimes] = useState([]);
+
+            const [feedback, setFeedback] = useState({ type: null, message: '' }); 
+            const [showHint, setShowHint] = useState(false);
+
+            useEffect(() => {
+                let interval = null;
+                if (isActiveTimer) {
+                    interval = setInterval(() => {
+                        setTimer(seconds => seconds + 1);
+                    }, 1000);
+                } else if (!isActiveTimer && timer !== 0) {
+                    clearInterval(interval);
+                }
+                return () => clearInterval(interval);
+            }, [isActiveTimer, timer]);
+
+            const startGame = () => {
+                setGameState('playing');
+                setScore(0);
+                setTimer(0);
+                setMistakes(0);
+                setLevelTimes([]);
+                setCurrentLevelIndex(0);
+                loadLevel(0);
+                setIsActiveTimer(true);
+            };
+
+            const loadLevel = (index) => {
+                const level = LEVELS[index];
+                if (!level) return;
+
+                const shuffledPool = [...level.pool]
+                    .map((value) => ({ value, id: Math.random().toString(36).substr(2, 9) }))
+                    .sort(() => Math.random() - 0.5);
+                
+                setAvailablePool(shuffledPool);
+                setPlacedBlocks([]);
+                setFeedback({ type: null, message: '' });
+                setShowHint(false);
+                setLevelStartTime(timer);
+                setIsProcessing(false);
+            };
+
+            // Mueve bloques entre Pool y Editor (Click simple)
+            const handleBlockClick = (block, source) => {
+                if (isProcessing) return;
+                if (feedback.type === 'success' || feedback.type === 'skipped') return; 
+
+                if (source === 'pool') {
+                    setAvailablePool(prev => prev.filter(b => b.id !== block.id));
+                    setPlacedBlocks(prev => [...prev, block]);
+                } else {
+                    setPlacedBlocks(prev => prev.filter(b => b.id !== block.id));
+                    setAvailablePool(prev => [...prev, block]);
+                }
+            };
+
+            // --- LÓGICA DRAG & DROP PARA REORDENAR ---
+            const handleDragStart = (e, position) => {
+                dragItem.current = position;
+            };
+
+            const handleDragEnter = (e, position) => {
+                dragOverItem.current = position;
+            };
+
+            const handleDragEnd = (e) => {
+                // Si no hay item seleccionado o destino válido, salir
+                if (dragItem.current === null || dragOverItem.current === null) return;
+                
+                // Copiar array, eliminar del origen, insertar en destino
+                const copyListItems = [...placedBlocks];
+                const dragItemContent = copyListItems[dragItem.current];
+                copyListItems.splice(dragItem.current, 1);
+                copyListItems.splice(dragOverItem.current, 0, dragItemContent);
+                
+                // Resetear refs y actualizar estado
+                dragItem.current = null;
+                dragOverItem.current = null;
+                setPlacedBlocks(copyListItems);
+            };
+
+            // --- PUNTUACIÓN Y VALIDACIÓN ---
+
+            const skipLevel = () => {
+                if (isProcessing) return;
+                setIsProcessing(true);
+
+                const timeTaken = timer - levelStartTime;
+                
+                // Permite puntaje negativo
+                setScore(prev => prev - 50);
+                
+                setLevelTimes(prev => [...prev, { level: currentLevelIndex + 1, time: timeTaken, status: 'skipped' }]);
+                setFeedback({ type: 'skipped', message: 'Nivel saltado. Penalización: -50 XP' });
+                
+                setTimeout(() => {
+                    if (currentLevelIndex + 1 < LEVELS.length) {
+                        setCurrentLevelIndex(prev => prev + 1);
+                        loadLevel(currentLevelIndex + 1);
+                    } else {
+                        endGame();
+                    }
+                }, 1500);
+            };
+
+            const checkAnswer = () => {
+                if (isProcessing) return;
+                
+                const currentLevel = LEVELS[currentLevelIndex];
+                if (!currentLevel) return;
+
+                const userSequence = placedBlocks.map(b => b.value);
+                const correctSequence = currentLevel.correctSequence;
+
+                const isCorrect = JSON.stringify(userSequence) === JSON.stringify(correctSequence);
+
+                if (isCorrect) {
+                    setIsProcessing(true);
+                    if (window.confetti) {
+                        window.confetti({
+                            particleCount: 100,
+                            spread: 70,
+                            origin: { y: 0.6 }
+                        });
+                    }
+                    
+                    const timeTaken = timer - levelStartTime;
+                    const bonus = Math.max(100 - (timeTaken * 2) - (mistakes * 10), 10);
+                    setScore(prev => prev + 100 + bonus);
+                    
+                    setLevelTimes(prev => [...prev, { level: currentLevelIndex + 1, time: timeTaken, status: 'ok' }]);
+
+                    setFeedback({ type: 'success', message: '¡Query Correcto! Ejecutando...' });
+                    
+                    setTimeout(() => {
+                        if (currentLevelIndex + 1 < LEVELS.length) {
+                            setCurrentLevelIndex(prev => prev + 1);
+                            loadLevel(currentLevelIndex + 1);
+                        } else {
+                            endGame();
+                        }
+                    }, 2000);
+                } else {
+                    setFeedback({ type: 'error', message: 'Sintaxis incorrecta. Revisa el orden o los comandos.' });
+                    setMistakes(prev => prev + 1);
+                    // Penalización permite puntaje negativo (-10 pts por error)
+                    setScore(prev => prev - 10);
+                }
+            };
+
+            const endGame = () => {
+                setIsActiveTimer(false);
+                setGameState('report');
+                setIsProcessing(false);
+            };
+
+            const formatTime = (seconds) => {
+                const mins = Math.floor(seconds / 60);
+                const secs = seconds % 60;
+                return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+            };
+
+            // --- VISTAS ---
+
+            if (gameState === 'welcome') {
+                return (
+                    <div className="min-h-screen font-sans text-slate-200 bg-[#0f172a] flex flex-col items-center justify-center p-4 bg-[url('https://images.unsplash.com/photo-1550751827-4bd374c3f58b?q=80&w=2070&auto=format&fit=crop')] bg-cover bg-center">
+                        <div className="absolute inset-0 bg-slate-900/90 backdrop-blur-sm"></div>
+                        
+                        <div className="relative z-10 max-w-2xl w-full glass-panel rounded-2xl p-8 text-center shadow-2xl animate-float">
+                            <div className="mb-6 flex justify-center">
+                                <div className="p-4 bg-indigo-500/20 rounded-full glow-effect">
+                                    <Icons.Brain />
+                                </div>
+                            </div>
+                            <h1 className="text-5xl font-bold mb-2 text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-cyan-400">
+                                SQL Simulator
+                            </h1>
+                            <h2 className="text-2xl text-slate-300 mb-8 font-light">Query Test</h2>
+                            
+                            <div className="space-y-4 text-left mb-8 bg-slate-800/50 p-6 rounded-xl border border-slate-700">
+                                <h3 className="text-lg font-semibold text-indigo-300">Misión:</h3>
+                                <p className="text-slate-400">Construye las consultas SQL correctas para extraer datos del sistema central.</p>
+                                <ul className="space-y-2 text-sm text-slate-300">
+                                    <li className="flex items-center gap-2"><div className="w-2 h-2 bg-green-400 rounded-full"></div> Arrastra o haz clic en las fichas para armar el query.</li>
+                                    <li className="flex items-center gap-2"><div className="w-2 h-2 bg-yellow-400 rounded-full"></div> Gana puntos por velocidad y precisión.</li>
+                                    <li className="flex items-center gap-2"><div className="w-2 h-2 bg-red-400 rounded-full"></div> Evita errores de sintaxis.</li>
+                                </ul>
+                            </div>
+
+                            <button 
+                                onClick={startGame}
+                                className="group relative inline-flex items-center justify-center px-8 py-4 font-bold text-white transition-all duration-200 bg-indigo-600 font-lg rounded-full hover:bg-indigo-500 hover:shadow-lg hover:shadow-indigo-500/50 hover:-translate-y-1 w-full sm:w-auto"
+                            >
+                                <span className="mr-2">INICIAR SISTEMA</span>
+                                <Icons.Play />
+                            </button>
+                        </div>
+                        <footer className="relative z-10 mt-8 text-slate-500 text-sm font-mono opacity-60">
+                            Developed by Jonathan López
+                        </footer>
+                    </div>
+                );
+            }
+
+            if (gameState === 'report') {
+                const passedLevels = levelTimes.filter(lt => lt.status === 'ok').length;
+                const accuracy = Math.round((passedLevels / LEVELS.length) * 100);
+                
+                return (
+                    <div className="min-h-screen font-sans text-slate-200 bg-[#0f172a] flex flex-col items-center justify-center p-4">
+                         <div className="max-w-3xl w-full glass-panel rounded-2xl p-8 shadow-2xl">
+                            <div className="text-center mb-8">
+                                {/* <Icons.Trophy /> */}
+                                <h2 className="text-3xl font-bold mt-4 text-white">Reporte de Misión</h2>
+                                <p className="text-slate-400">Resultados del entrenamiento SQL</p>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                                <div className="bg-slate-800/50 p-4 rounded-xl text-center border border-slate-700">
+                                    <div className="text-sm text-slate-400 mb-1">Puntaje Final</div>
+                                    <div className={`text-3xl font-bold ${score < 0 ? 'text-red-400' : 'text-yellow-400'}`}>{score} XP</div>
+                                </div>
+                                <div className="bg-slate-800/50 p-4 rounded-xl text-center border border-slate-700">
+                                    <div className="text-sm text-slate-400 mb-1">Tiempo Total</div>
+                                    <div className="text-3xl font-bold text-cyan-400">{formatTime(timer)}</div>
+                                </div>
+                                <div className="bg-slate-800/50 p-4 rounded-xl text-center border border-slate-700">
+                                    <div className="text-sm text-slate-400 mb-1">Precisión</div>
+                                    <div className={`text-3xl font-bold ${accuracy > 80 ? 'text-green-400' : 'text-orange-400'}`}>
+                                        {accuracy}%
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="space-y-4 mb-8">
+                                <h3 className="text-lg font-semibold text-white border-b border-slate-700 pb-2">Desglose por Nivel</h3>
+                                {levelTimes.map((lt, idx) => (
+                                    <div key={idx} className={`flex justify-between items-center text-sm p-3 rounded-lg border ${lt.status === 'skipped' ? 'bg-red-900/20 border-red-900/50' : 'bg-slate-900/40 border-transparent'}`}>
+                                        <div className="flex items-center gap-3">
+                                            <span className="text-slate-300">Nivel {lt.level}: {LEVELS[lt.level -1].title}</span>
+                                            {lt.status === 'skipped' && (
+                                                <span className="flex items-center gap-1 text-red-500 font-bold text-xs uppercase bg-red-900/30 px-2 py-0.5 rounded border border-red-500/30">
+                                                    <Icons.Cross /> FALLIDO (Saltado)
+                                                </span>
+                                            )}
+                                        </div>
+                                        <div className="flex items-center gap-4">
+                                            <span className="font-mono text-indigo-300">{formatTime(lt.time)}</span>
+                                            {lt.status === 'ok' ? (
+                                                <span className="text-green-400"><Icons.Check /></span>
+                                            ) : (
+                                                <span className="text-red-500 text-lg font-bold">✘</span>
+                                            )}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+
+                            <div className="bg-indigo-900/30 p-4 rounded-lg border border-indigo-500/30 text-sm text-indigo-200 mb-8">
+                                <strong>Feedback del Instructor:</strong>
+                                {accuracy === 100 
+                                    ? " ¡Desempeño impecable! Tu lógica de bases de datos es sólida."
+                                    : accuracy > 70 
+                                        ? " Buen trabajo. Revisa los niveles que saltaste para reforzar esos conceptos."
+                                        : " Se detectaron múltiples fallos o saltos. Recomendamos repasar la sintaxis básica."
+                                }
+                            </div>
+
+                            <div className="flex justify-center">
+                                <button 
+                                    onClick={startGame}
+                                    className="flex items-center px-6 py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition-colors font-semibold"
+                                >
+                                    <span className="mr-2"><Icons.Refresh /></span> Reintentar
+                                </button>
+                            </div>
+                         </div>
+                         <footer className="mt-8 text-slate-500 text-sm font-mono opacity-60">
+                            Developed by Jonathan López
+                        </footer>
+                    </div>
+                );
+            }
+
+            // --- JUEGO PRINCIPAL ---
+            const currentLevel = LEVELS[currentLevelIndex];
+            if (!currentLevel) return null;
+
+            const progress = ((currentLevelIndex) / LEVELS.length) * 100;
+
+            return (
+                <div className="min-h-screen font-sans text-slate-200 bg-[#0f172a] flex flex-col max-w-6xl mx-auto p-4 md:p-6">
+                    {/* Header: Stats & Progress */}
+                    <header className="flex flex-col md:flex-row justify-between items-center mb-6 gap-4 glass-panel p-4 rounded-xl">
+                        <div className="flex items-center gap-4 w-full md:w-auto">
+                            <div className="bg-indigo-600 p-2 rounded-lg shadow-lg shadow-indigo-500/20">
+                                <span className="font-bold text-white">LVL {currentLevelIndex + 1}</span>
+                            </div>
+                            <div className="flex-1 md:w-48 h-3 bg-slate-700 rounded-full overflow-hidden">
+                                <div 
+                                    className="h-full bg-gradient-to-r from-indigo-500 to-cyan-400 transition-all duration-500"
+                                    style={{ width: `${progress}%` }}
+                                ></div>
+                            </div>
+                        </div>
+
+                        <div className="flex gap-6 font-mono text-sm md:text-base">
+                            <div className="flex items-center gap-2 text-yellow-400">
+                                <span>SCORE:</span>
+                                <span className={`font-bold text-xl ${score < 0 ? 'text-red-400' : ''}`}>{score}</span>
+                            </div>
+                            <div className="flex items-center gap-2 text-cyan-400">
+                                <Icons.Clock />
+                                <span className="font-bold text-xl">{formatTime(timer)}</span>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* Main Game Area */}
+                    <div className="flex-1 grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        
+                        {/* Left Column: Instructions & Pool */}
+                        <div className="lg:col-span-1 space-y-6">
+                            {/* Mission Card */}
+                            <div className="glass-panel p-6 rounded-xl border-l-4 border-l-indigo-500">
+                                <h3 className="text-slate-400 text-xs uppercase tracking-wider font-bold mb-2">Objetivo Actual</h3>
+                                <p className="text-lg font-medium text-white mb-2">{currentLevel.title}</p>
+                                <p className="text-slate-300 leading-relaxed">{currentLevel.instruction}</p>
+                                
+                                <button 
+                                    onClick={() => setShowHint(!showHint)}
+                                    className="mt-4 flex items-center text-xs text-indigo-400 hover:text-indigo-300 transition-colors"
+                                >
+                                    <span className="mr-1"><Icons.Help /></span>
+                                    {showHint ? "Ocultar pista" : "Ver pista (-5 pts)"}
+                                </button>
+                                {showHint && (
+                                    <div className="mt-2 p-3 bg-indigo-900/30 rounded border border-indigo-500/20 text-sm text-indigo-200 animate-fadeIn">
+                                        💡 {currentLevel.hint}
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Block Pool (Toolbox) */}
+                            <div className="glass-panel p-6 rounded-xl min-h-[300px]">
+                                <h3 className="text-slate-400 text-xs uppercase tracking-wider font-bold mb-4 flex justify-between items-center">
+                                    <span>Fragmentos Disponibles</span>
+                                    <span className="bg-slate-700 text-slate-300 px-2 py-0.5 rounded text-[10px]">Click para usar</span>
+                                </h3>
+                                <div className={`flex flex-wrap gap-2 content-start transition-opacity duration-200 ${isProcessing ? 'opacity-50 pointer-events-none' : ''}`}>
+                                    {availablePool.map((block) => (
+                                        <button
+                                            key={block.id}
+                                            onClick={() => handleBlockClick(block, 'pool')}
+                                            className="font-code px-3 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded border-b-4 border-slate-900 active:border-b-0 active:translate-y-1 transition-all text-sm md:text-base shadow-lg"
+                                        >
+                                            {block.value}
+                                        </button>
+                                    ))}
+                                    {availablePool.length === 0 && (
+                                        <div className="w-full text-center py-8 text-slate-600 italic text-sm">
+                                            Todos los fragmentos usados
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Right Column: Editor Area */}
+                        <div className="lg:col-span-2 flex flex-col h-full">
+                            <div className="glass-panel rounded-xl flex-1 flex flex-col overflow-hidden border border-slate-600 shadow-2xl">
+                                {/* Editor Toolbar */}
+                                <div className="bg-slate-900 p-3 border-b border-slate-700 flex gap-2">
+                                    <div className="w-3 h-3 rounded-full bg-red-500"></div>
+                                    <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
+                                    <div className="w-3 h-3 rounded-full bg-green-500"></div>
+                                    <span className="ml-4 text-xs text-slate-500 font-mono">editor.sql - {currentLevel.difficulty}</span>
+                                </div>
+
+                                {/* Drop Zone (Query Builder) */}
+                                <div className="flex-1 bg-slate-800/80 p-6 relative overflow-y-auto">
+                                    <div className="flex items-center gap-2 mb-4">
+                                        <span className="text-blue-500 font-code font-bold">SQL</span>
+                                        <div className="h-px bg-slate-700 flex-1"></div>
+                                    </div>
+                                    
+                                    <div className={`min-h-[120px] flex flex-wrap gap-3 items-center content-start transition-opacity duration-200 ${isProcessing ? 'opacity-50 pointer-events-none' : ''}`}>
+                                        {placedBlocks.length === 0 && (
+                                            <span className="text-slate-600 font-mono text-sm select-none animate-pulse">
+                                                // Arrastra fragmentos aquí o haz clic para añadir...
+                                            </span>
+                                        )}
+                                        
+                                        {placedBlocks.map((block, index) => {
+                                            const isKeyword = ["SELECT", "FROM", "WHERE", "JOIN", "ON", "ORDER BY", "DESC", "ASC", "AND", "OR"].includes(block.value);
+                                            const colorClass = isKeyword ? "text-pink-400 font-bold" : "text-cyan-300";
+
+                                            return (
+                                                <button
+                                                    key={block.id}
+                                                    draggable={!isProcessing}
+                                                    onDragStart={(e) => handleDragStart(e, index)}
+                                                    onDragEnter={(e) => handleDragEnter(e, index)}
+                                                    onDragEnd={handleDragEnd}
+                                                    onDragOver={(e) => e.preventDefault()}
+                                                    onClick={() => handleBlockClick(block, 'canvas')}
+                                                    className={`group relative font-code text-lg md:text-xl hover:bg-slate-700/50 rounded px-1 transition-colors cursor-move active:cursor-grabbing ${colorClass}`}
+                                                    title="Arrastra para reordenar o haz clic para borrar"
+                                                >
+                                                    {block.value}
+                                                    <div className="absolute -top-2 -right-2 opacity-0 group-hover:opacity-100 bg-red-500 text-white rounded-full p-0.5 transform scale-75 transition-opacity pointer-events-none">
+                                                        <Icons.Trash />
+                                                    </div>
+                                                </button>
+                                            );
+                                        })}
+                                        <div className="w-2 h-6 bg-indigo-500 animate-pulse ml-1"></div>
+                                    </div>
+                                </div>
+
+                                {/* Feedback Area */}
+                                {feedback.message && (
+                                    <div className={`p-4 border-t ${feedback.type === 'success' ? 'bg-green-900/30 border-green-500/30 text-green-300' : feedback.type === 'skipped' ? 'bg-red-900/40 border-red-500/40 text-red-300' : 'bg-red-900/30 border-red-500/30 text-red-300'} flex items-center justify-between animate-float`}>
+                                        <div className="flex items-center gap-2 font-mono text-sm">
+                                            {feedback.type === 'error' && <span className="text-xl">⚠️</span>}
+                                            {feedback.type === 'skipped' && <span className="text-xl">⏩</span>}
+                                            {feedback.type === 'success' && <Icons.Check />}
+                                            {feedback.message}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Actions */}
+                                <div className="p-4 bg-slate-900 border-t border-slate-700 flex justify-between items-center flex-wrap gap-4">
+                                    <div className="flex gap-2">
+                                        <button 
+                                            onClick={() => { setPlacedBlocks([]); setAvailablePool(prev => [...prev, ...placedBlocks]); }}
+                                            disabled={isProcessing}
+                                            className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold transition-colors px-3 py-2 border border-slate-700 rounded hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                                        >
+                                            Limpiar
+                                        </button>
+                                        <button 
+                                            onClick={skipLevel}
+                                            disabled={isProcessing}
+                                            className="text-red-400 hover:text-red-300 text-xs md:text-sm font-semibold transition-colors px-3 py-2 border border-red-900/50 rounded hover:bg-red-900/20 flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                                            title="Saltar este nivel (-50 puntos)"
+                                        >
+                                            <Icons.Skip /> Saltar
+                                        </button>
+                                    </div>
+                                    
+                                    <button 
+                                        onClick={checkAnswer}
+                                        disabled={placedBlocks.length === 0 || isProcessing}
+                                        className={`
+                                            flex items-center gap-2 px-6 py-3 rounded-lg font-bold shadow-lg transition-all
+                                            ${placedBlocks.length === 0 || isProcessing
+                                                ? 'bg-slate-700 text-slate-500 cursor-not-allowed' 
+                                                : 'bg-green-600 hover:bg-green-500 text-white hover:shadow-green-500/40 hover:-translate-y-1'}
+                                        `}
+                                    >
+                                        <Icons.Play /> EJECUTAR
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <footer className="mt-8 text-center text-slate-500 text-sm font-mono opacity-60">
+                        Developed by Jonathan López
+                    </footer>
+                </div>
+            );
+        }
+
+        // Renderizado inicial
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
